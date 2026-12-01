@@ -66,9 +66,11 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 201, book);
       return;
     }
-    const parts = pathname.split("/");
-    if (method === 'GET' && parts.length === 3 && parts[1] === 'books') {
-      const id = Number(parts[2]);
+    const parts = pathname.split('/');
+    const isBookPath = parts.length === 3 && parts[1] === 'books';
+    const id = Number(parts[2]);
+
+    if (method === 'GET' && isBookPath) {
       const books = await loadBooks();
       const book = books.find((b) => b.id === id);
 
@@ -80,6 +82,54 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, book);
       return;
     }
+
+    if (method === 'PUT' && isBookPath) {
+  const data = await readJson(req);
+  if (data === undefined) {
+    sendJson(res, 400, { error: 'Invalid JSON' });
+    return;
+  }
+  if (!isValidBook(data)) {
+    sendJson(res, 400, { error: 'title and author are required' });
+    return;
+  }
+
+  sendJson(res, 200, { id, data });
+  return;
+}
+  if (method === 'PATCH' && isBookPath) {
+  const data = await readJson(req);
+  if (data === undefined) {
+    sendJson(res, 400, { error: 'Invalid JSON' });
+    return;
+  }
+
+  const books = await loadBooks();
+  const index = books.findIndex((b) => b.id === id);
+  if (index === -1) {
+    sendJson(res, 404, { error: 'Book not found' });
+    return;
+  }
+
+  const current = books[index];
+  const book = {
+    id,
+    title: data?.title ?? current.title,
+    author: data?.author ?? current.author,
+    year: data?.year ?? current.year,
+  };
+  if (!isValidBook(book)) {
+    sendJson(res, 400, { error: 'title and author are required' });
+    return;
+  }
+
+  books[index] = book;
+  await saveBooks(books);
+
+  sendJson(res, 200, book);
+  return;
+}
+
     sendJson(res, 404, { error: 'Route not found' });
   } catch (err) {
     console.error(err);
